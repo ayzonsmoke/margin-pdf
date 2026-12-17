@@ -1,0 +1,45 @@
+const {chromium}=require('playwright-core'),lib=require('pdf-lib'),fs=require('fs'),assert=require('node:assert/strict')
+;(async()=>{
+const browser=await chromium.launch({channel:'msedge',headless:true})
+try{
+const p=await browser.newPage({viewport:{width:1024,height:768},hasTouch:true,colorScheme:'light'})
+p.setDefaultTimeout(7000)
+p.on('pageerror',e=>console.log(e.message));p.on('dialog',d=>{console.log(d.message());d.accept()})
+await p.goto(require('url').pathToFileURL(require('path').resolve('./index.html')).href)
+await p.waitForSelector('.active')
+await p.screenshot({path:'light.png'})
+async function dl(button,count){
+ const [d]=await Promise.all([p.waitForEvent('download'),button.tap()])
+ const pdf=await lib.PDFDocument.load(fs.readFileSync(await d.path()))
+ assert.equal(pdf.getPageCount(),count)
+ console.log(d.suggestedFilename(),pdf.getPage(0).getHeight())
+ return pdf.getPage(0).getHeight()
+}
+await p.tap('[data-times="2"]');await p.tap('#repeat')
+await p.tap('#end')
+assert.equal(await p.locator('.active .tag').innerText(),'6 · 12 cm')
+await p.tap('#repeat')
+const h=await dl(p.locator('#instant'),1)
+assert(Math.abs(h-500-480*72/25.4)<.01)
+await p.tap('#copy')
+const other=await lib.PDFDocument.create()
+for(let i=0;i<2;i++)other.addPage([595,500]).drawText('Page '+(i+1),{x:60,y:410})
+fs.writeFileSync('two.pdf',await other.save())
+await p.setInputFiles('#file','two.pdf')
+await p.waitForFunction(()=>document.querySelector('#name').textContent==='two.pdf')
+await p.tap('#next');await p.waitForSelector('#busy',{state:'hidden'})
+await p.tap('#paste')
+assert.equal(await dl(p.locator('#single'),1),h)
+await dl(p.locator('#instant'),2)
+await p.tap('#files');await dl(p.locator('#again'),2);await p.waitForTimeout(250);await p.screenshot({path:'files.png'})
+assert.equal(await dl(p.locator('.fileRow').last().locator('.primary'),1),h)
+await p.tap('#files');await p.getByRole('button',{name:'Edit',exact:true}).tap()
+await p.waitForSelector('#busy',{state:'hidden'})
+assert.equal(await p.locator('.gap').count(),6)
+await p.tap('#mode');await p.selectOption('#style','grid');await p.waitForTimeout(300);await p.screenshot({path:'screen.png'})
+await p.waitForTimeout(2400);await p.setViewportSize({width:390,height:844});await p.screenshot({path:'phone.png'})
+}finally{await browser.close()}
+})()
+
+
+

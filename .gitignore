@@ -1,0 +1,9 @@
+node_modules/
+*.margin
+*.pdf
+!Lined.pdf
+!Completed.pdf
+*.png
+!Preview.png
+!192.png
+!512.png
