@@ -373,6 +373,9 @@ async function exportInk(out,page,g,w,top){
  }
 }
 function countRows(g){return Math.floor(lengthOf(g)/pitchOf(g))}
+function lineMultiplier(total){
+ return [1,2,3,4].find(x=>total>0&&total/x<=300&&total%x===0)
+}
 function writeSync(){
  const g=current(),lined=(g?.style||pattern)==='lines'
  $('ruling').hidden=!lined;$('rule').textContent=lined?'Remove lines':'☰ Add lines'
@@ -383,8 +386,8 @@ function writeSync(){
  if(!g)return
  const count=countRows(g)
  $('rows').textContent=count+' line'+(count===1?'':'s')
- $('more').disabled=(count+1)*pitchOf(g)>300*times(g)
- $('fewer').disabled=count<2||(count-1)*pitchOf(g)<(g.minHeight||0)
+ $('more').disabled=!lineMultiplier((count+1)*pitchOf(g))
+ $('fewer').disabled=!lineMultiplier((count-1)*pitchOf(g))||(count-1)*pitchOf(g)<(g.minHeight||0)
  if(lengthOf(g)>g.mm*times(g))$('help').textContent='Expanded to '+lengthOf(g)/10+(g.answer?' cm to fit your answer.':' cm to fit one line.')
 }
 function ruling(on){
@@ -401,9 +404,9 @@ $('ruleAll').onclick=()=>{
 }
 for(const [id,d] of [['more',1],['fewer',-1]])$(id).onclick=()=>{
  const g=current(),total=(countRows(g)+d)*pitchOf(g)
+ const k=lineMultiplier(total)
+ if(!k||total<(g.minHeight||0))return notify('Use the height slider to adjust this space.')
  record()
- const k=[1,2,3,4].find(x=>total/x<=300&&total%x===0)
- if(!k){history.pop();return notify('Use the height slider for a larger space.')}
  g.copies=k;g.mm=total/k;draw()
 }
 function writer(i){

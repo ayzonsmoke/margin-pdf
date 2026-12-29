@@ -1,6 +1,6 @@
 const {chromium}=require('playwright-core'),fs=require('fs'),lib=require('pdf-lib'),assert=require('node:assert/strict')
 ;(async()=>{
-const b=await chromium.launch({channel:'msedge',headless:true})
+const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true})
 try{
 const p=await b.newPage({viewport:{width:1130,height:900},hasTouch:true})
 p.setDefaultTimeout(5500)
@@ -16,6 +16,24 @@ await p.waitForSelector('.active')
 await tap('rule');assert.equal(await p.innerText('#rows'),'7 lines')
 await p.selectOption('#pitch','10');await tap('more');assert.equal(await p.innerText('#rows'),'7 lines')
 await tap('fewer');await tap('ruleAll');assert.equal(await p.locator('.gap.lines').count(),5)
+const original=await p.inputValue('#size')
+const size=mm=>p.locator('#size').evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('input'))},mm)
+await p.selectOption('#pitch','8')
+await size(152)
+await p.tap('[data-times="2"]')
+assert.equal(await p.innerText('#rows'),'38 lines')
+for(const [id,n] of [['fewer',37],['more',38]]){
+ assert(await p.isEnabled('#'+id))
+ await tap(id)
+ assert.equal(await p.innerText('#rows'),n+' lines')
+}
+await size(300)
+await p.tap('[data-times="4"]')
+assert.equal(await p.innerText('#rows'),'150 lines')
+assert(await p.isDisabled('#more'))
+await p.tap('[data-times="1"]')
+await size(original)
+await p.selectOption('#pitch','10')
 await tap('write')
 const first='3x + 7 = 22\n3x = 22 − 7\n3x = 15\nx = 5'
 await p.fill('#reply',first);await p.selectOption('#answerSize','2');await pause()
